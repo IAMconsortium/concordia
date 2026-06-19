@@ -5,9 +5,9 @@
 #       extension: .py
 #       format_name: percent
 #       format_version: '1.3'
-#       jupytext_version: 1.16.4
+#       jupytext_version: 1.19.1
 #   kernelspec:
-#     display_name: concordia
+#     display_name: Python 3 (ipykernel)
 #     language: python
 #     name: python3
 # ---
@@ -73,9 +73,10 @@ ur = set_openscm_registry_as_default()
 
 # %%
 settings = Settings.from_config(
-    config_path="config-rescue.yaml",
-    local_config_path="local-config-rescue.yaml",
-    version="TEST-2024-11-28",
+    # base_path="",
+    config_path="/Users/jarmo/Documents/GitHub/mozart/projects/mine/concordia/notebooks/config-rescue.yaml",
+    local_config_path="/Users/jarmo/Documents/GitHub/mozart/projects/mine/concordia/notebooks/local-config-rescue.yaml",
+    version="JSK-2026-06-18-gridding-tier2-ocindustrialrerun",
 )
 
 # %%
@@ -187,6 +188,9 @@ smoothed = rescue_utils.Variants(
 )
 
 # %%
+settings.scenario_path
+
+# %%
 hist = (
     concat([hist_ceds, hist_global, hist_gfed])
     .droplevel(["model", "scenario"])
@@ -219,7 +223,8 @@ def patch_model_variable(var):
 with ur.context("AR4GWP100"):
     model = (
         pd.read_csv(
-            settings.scenario_path / "REMIND-MAgPIE-CEDS-RESCUE-Tier1-2024-10-11.csv",
+            # settings.scenario_path / "REMIND-MAgPIE-CEDS-RESCUE-Tier1-2024-10-11.csv", # Jarmo reruns Tier1 on 02.06.2026 (as run before)
+            settings.scenario_path / "REMIND-MAgPIE-CEDS-RESCUE-Tier2-2025-09-15.csv", # Jarmo runs the gridding of Tier2 on 01.06.2026 (after Jarmo already ran only the downscaling on 14.10.2025)            
             index_col=list(range(5)),
             sep=";",
         )
@@ -244,7 +249,16 @@ with ur.context("AR4GWP100"):
         )
     )
 
-model = model.loc[~ismatch(scenario="*Sensitivity*")]  # remove sensitivity cases
+# model = model.loc[~ismatch(scenario="*Sensitivity*")]  # remove sensitivity cases; as run before
+# model = model.loc[ismatch(scenario="*NPi*")]  # test only one scenario 
+# model = model.loc[ismatch(scenario="*highOS-ARoff*")]  # test only one scenario 
+
+
+
+model = model.loc[ismatch(scenario="*highOS-ESPoff*")] # rerun one scenario
+
+
+
 
 model.pix
 
@@ -380,6 +394,7 @@ version_path.mkdir(parents=True, exist_ok=True)
 
 # %% [markdown]
 # ## Alternative 1) Run full processing and create netcdf files
+# If you also want grids, use the gridding interface directly
 
 # %%
 res = workflow.grid(
@@ -388,13 +403,11 @@ res = workflow.grid(
     ),
     callback=rescue_utils.DressUp(version=settings.version),
     directory=version_path,
-    skip_exists=True,
+    skip_exists=False,
 )
 
 # %% [markdown]
 # ## Alternative 2) Harmonize and downscale everything, but do not grid
-#
-# If you also want grids, use the gridding interface directly
 #
 
 # %%
@@ -523,6 +536,9 @@ workflow.downscaled.data.to_csv(
     version_path / f"downscaled-only-{settings.version}.csv"
 )
 
+# %%
+version_path
+
 # %% [markdown]
 # # Upload to BSC FTP
 #
@@ -530,5 +546,8 @@ workflow.downscaled.data.to_csv(
 # %%
 remote_path = Path("/forcings/emissions") / settings.version
 rescue_utils.ftp_upload(settings.ftp, version_path, remote_path)
+
+# %%
+print('hw')
 
 # %%
